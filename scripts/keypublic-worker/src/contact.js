@@ -23,6 +23,9 @@ function cors(origin) {
   };
 }
 const oneLine = s => String(s || "").replace(/[\r\n\t]+/g, " ").trim();
+/* The name becomes the Reply-To display name, so drop the characters that could end the
+   name and start a second address. The email itself is checked against EMAIL below. */
+const headerSafe = s => oneLine(s).replace(/["<>,;:\\]+/g, " ").replace(/\s+/g, " ").trim();
 
 export async function handleContact(req, env) {
   const origin = req.headers.get("Origin") || "";
@@ -38,8 +41,9 @@ export async function handleContact(req, env) {
   /* Bots fill in the hidden field and submit instantly. Pretend it worked so they move on. */
   if (d.website || !(Number(d.ms) > 2500)) return reply(200, { ok: true });
 
-  const to = TO[d.topic] || TO.other;
-  const name = oneLine(d.name).slice(0, 100);
+  /* Own properties only: "constructor" and "__proto__" are truthy on a plain object. */
+  const to = (typeof d.topic === "string" && Object.hasOwn(TO, d.topic)) ? TO[d.topic] : TO.other;
+  const name = headerSafe(d.name).slice(0, 100);
   const email = oneLine(d.email).slice(0, 200);
   const message = String(d.message || "").trim();
   if (!name) return reply(400, { ok: false, error: "Add your name." });
@@ -62,7 +66,9 @@ export async function handleContact(req, env) {
     from: FROM,
     replyTo: { email, name },
     subject,
-    text: `${note}${message}\n\n---\nFrom: ${name} <${email}>\nTopic: ${to.label}\nSent with the contact form at bren.place/contact. Reply to this email to answer them.`,
+    /* The details come first: anything after the marker is the sender's own words, so a
+       message can't end with a convincing fake version of this block. */
+    text: `From: ${name} <${email}>\nTopic: ${to.label}\nSent with the contact form at bren.place/contact. Reply to this email to answer them.\n\n${note}--- their message follows ---\n\n${message}\n`,
   });
 
   try {
@@ -71,14 +77,14 @@ export async function handleContact(req, env) {
     const first = errInfo(e);
     console.error("contact send failed", to.email, first.code, first.detail);
     /* A work inbox failed, so fall back to the personal one rather than lose the message. */
-    if (to === TO.other) return reply(502, { ok: false, error: "The message didn't send. Try again in a few minutes.", ...first });
+    if (to === TO.other) return reply(502, { ok: false, error: "The message didn't send. Try again in a few minutes." });
     try {
       await send(TO.other, `[${to.label}, rerouted] Message from ${name}`,
         `Note: this was meant for ${to.email}, but sending there failed (${first.code}${first.detail ? ": " + first.detail : ""}), so it came to this inbox instead.\n\n`);
     } catch (e2) {
       const second = errInfo(e2);
       console.error("contact fallback failed", second.code, second.detail);
-      return reply(502, { ok: false, error: "The message didn't send. Try again in a few minutes.", ...second });
+      return reply(502, { ok: false, error: "The message didn't send. Try again in a few minutes." });
     }
     return reply(200, { ok: true, rerouted: true });
   }
