@@ -32,7 +32,33 @@ a:hover{ text-decoration-thickness:3px; }
 ul{ list-style:none; margin:0; padding:0; }
 section{ margin-top:3rem; }
 
+.namerow{ display:flex; align-items:baseline; flex-wrap:wrap; gap:.1rem .6rem; }
 .intro{ margin:.75rem 0 0; color:var(--muted); max-width:32rem; }
+
+/* Quiet links that open a picture. Without JS they just open the image file. */
+.peek, .peek:visited{ color:var(--muted); }
+.peek{ font-size:.95rem; text-decoration-style:dotted; text-underline-offset:4px; }
+.peek:hover{ color:var(--link); text-decoration-style:solid; }
+
+dialog{
+  padding:.5rem; border:1px solid var(--rule); border-radius:16px;
+  background:var(--bg); color:var(--ink);
+  max-width:min(44rem, 94vw); max-height:90vh; overflow:auto;
+}
+dialog.portrait{ max-width:min(22rem, 82vw); }
+dialog::backdrop{ background:rgb(8 10 14 / .66); }
+/* Tall pictures scale down instead of pushing Close out of view. */
+dialog img{ display:block; width:auto; max-width:100%; max-height:78vh; margin-inline:auto; border-radius:10px; }
+dialog form{ display:flex; justify-content:flex-end; padding:.4rem .15rem 0; }
+dialog button{
+  font:inherit; font-size:.95rem; color:var(--muted); background:none;
+  border:0; padding:.25rem .4rem; border-radius:6px; cursor:pointer;
+}
+dialog button:hover{ color:var(--link); text-decoration:underline; text-underline-offset:3px; }
+@media (prefers-reduced-motion: no-preference){
+  dialog[open]{ animation:pop .18s ease-out; }
+  @keyframes pop{ from{ opacity:0; transform:scale(.97); } }
+}
 .social{ display:flex; flex-wrap:wrap; gap:.25rem 1rem; margin-top:1rem; font-size:1.05rem; }
 
 .links li{ padding:.5rem 0; }
@@ -70,7 +96,14 @@ footer{ margin-top:3rem; padding:2rem 0 3rem; color:var(--muted); font-size:.95r
 <body>
 <main>
   <header>
-    <h1>Brendan</h1>
+    <div class="namerow">
+      <h1>Brendan</h1>
+      <a class="peek" href="img/face.jpg" data-dialog="face-shot">face</a>
+    </div>
+    <dialog id="face-shot" class="portrait" aria-label="Photo of Brendan">
+      <img src="img/face.jpg" alt="Brendan outdoors at an event: bearded, in a blue shirt, grinning at something off to the side." loading="lazy">
+      <form method="dialog"><button>Close</button></form>
+    </dialog>
     <p class="intro">I help run game and community events, make weird internet things, and occasionally words.</p>
     <ul class="social" aria-label="Elsewhere">
       <li><a href="contact/">Contact</a></li>
@@ -153,5 +186,24 @@ footer{ margin-top:3rem; padding:2rem 0 3rem; color:var(--muted); font-size:.95r
 
   <footer>Brendan · hamiltonianurst</footer>
 </main>
+
+<script>
+  /* Picture links open in a dialog; if this script never runs, the href opens the image. */
+  for (const a of document.querySelectorAll('a[data-dialog]')) {
+    a.addEventListener('click', e => {
+      const d = document.getElementById(a.dataset.dialog);
+      if (!d || !d.showModal) return;
+      e.preventDefault();
+      d.showModal();
+    });
+  }
+  /* Click anywhere outside the card to close it. */
+  for (const d of document.querySelectorAll('dialog')) {
+    d.addEventListener('click', e => {
+      const r = d.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) d.close();
+    });
+  }
+</script>
 </body>
 </html>
